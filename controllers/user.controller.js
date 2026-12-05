@@ -1,4 +1,5 @@
 const env = require('../configs/env');
+const { activeDiscountWhere } = require('../utils/activeDiscount');
 
 const ggdrive = require('../services/google.clound/index');
 const api = require('./webApi.controller');
@@ -22,13 +23,8 @@ const returnUrl = `${env.APP_URL}/user/order/vnpay_return/`;
 const EMAIL_OTP_TTL_MS = 10 * 60 * 1000;
 
 async function findActiveDiscount(projectId) {
-  const now = new Date();
   return db.discount.findOne({
-    where: {
-      projectId,
-      startDate: { [db.Sequelize.Op.lte]: now },
-      endDate: { [db.Sequelize.Op.gte]: now },
-    },
+    where: { projectId, ...activeDiscountWhere() },
     raw: true,
   });
 }
@@ -880,6 +876,7 @@ const getVerifyEmailPage = async (req, res) => {
   // Khởi tạo mã OTP ngẫu nhiên 6 chữ số, hết hạn sau 10 phút
   const otpCode = String(crypto.randomInt(100000, 1000000));
   req.session.emailOtp = {
+    userId: String(req.params.id),
     code: otpCode,
     expiresAt: Date.now() + EMAIL_OTP_TTL_MS,
   };
@@ -920,7 +917,8 @@ const verifyCode = async (req, res) => {
   const sessionOtp = req.session.emailOtp;
 
   const isExpired = !sessionOtp || Date.now() > sessionOtp.expiresAt;
-  const isValid = !isExpired && submittedCode === String(sessionOtp.code);
+  const isValid =
+    !isExpired && sessionOtp.userId === String(userId) && submittedCode === String(sessionOtp.code);
 
   if (isValid) {
     await db.user.update(

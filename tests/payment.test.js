@@ -210,6 +210,35 @@ describe('Task 0.4 — Payments & Email OTP', () => {
       return { txnRef, vnpAmount, redirectUrl };
     }
 
+    it('charges the same price the pay page shows for scheduled and active discounts', async () => {
+      const { user: dev } = await createUser({ role: 'User' });
+      const { user: buyer, password } = await createUser({ role: 'User' });
+      const day = 24 * 60 * 60 * 1000;
+      const scheduled = await createProject(dev, { name: 'Scheduled Sale', price: 100000 });
+      const active = await createProject(dev, { name: 'Active Sale', price: 100000 });
+      await db.discount.create({
+        projectId: scheduled.id,
+        discountValuePercent: 50,
+        startDate: new Date(Date.now() + day),
+        endDate: new Date(Date.now() + 2 * day),
+      });
+      await db.discount.create({
+        projectId: active.id,
+        discountValuePercent: 50,
+        startDate: new Date(Date.now() - day),
+        endDate: new Date(Date.now() + day),
+      });
+      const agent = await loginAs(buyer, password);
+
+      const scheduledPage = await agent.get(`/project/${scheduled.id}/pay`);
+      expect(scheduledPage.text).not.toContain('50.000');
+      expect(Number((await initiateVnpay(agent, scheduled.id)).vnpAmount) / 100).toBe(100000);
+
+      const activePage = await agent.get(`/project/${active.id}/pay`);
+      expect(activePage.text).toContain('50.000');
+      expect(Number((await initiateVnpay(agent, active.id)).vnpAmount) / 100).toBe(50000);
+    });
+
     it('generates UUID-based vnp_TxnRef without hyphens and stores per-session orders', async () => {
       const { user: dev } = await createUser({ role: 'User' });
       const { user: buyer1, password: pw1 } = await createUser({ role: 'User' });
@@ -501,6 +530,16 @@ describe('Task 0.4 — Payments & Email OTP', () => {
       expect(okRes1.status).toBe(200);
       await user1.reload();
       expect(user1.isActive).toBe(true);
+
+      // A code sent to user2 cannot activate another account
+      const { user: user3 } = await createUser({ role: 'User', isActive: false });
+      const crossRes = await agent2
+        .post(`/user/${user3.id}/verify/email`)
+        .type('form')
+        .send({ code: otp2 });
+      expect(crossRes.status).toBe(200);
+      await user3.reload();
+      expect(user3.isActive).toBe(false);
 
       // Expired OTP (> 10 minutes) is rejected for user2
       const realNow = Date.now();

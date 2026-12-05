@@ -33,6 +33,7 @@
 | P1-7 | **Broken `/logout`** | `routes/site.router.js:9-17` | Destroy session (`req.session.destroy(...)`) and clear session cookie in addition to `req.logout()`. |
 | P1-8 | **Broken CKEditor image upload** | `public/javascripts/upload_image.adapter.js:13`, `webApi.controller.js:15-30`, `app.js:138` | `await this.loader.file` before `FormData.append`; upload to Drive/object storage (or serve uploaded directory safely). |
 | P1-9 | **Misc verified bugs** *(`verifyCode` log/template leak, `payWithFree` `redirectURL`, and `searchFolder` `error` fixed in Tasks 0.2 & 0.4)*: devlog creation sets `isPublic` instead of `is_public` (`webApi.controller.js:220`); missing null checks crash on deleted/nonexistent IDs (`auth.middleware.js:12,26`, `site.controller.js:795,840`, `user.controller.js:1094`) | Multiple files | Fix remaining items when extracting services and adding error handling. |
+| P1-10 | ~~**Buyer pages showed discounts that had not started yet**~~ *(fixed after Task 0.4)* | `utils/activeDiscount.js` | Storefront pages, library and checkout share `activeDiscountWhere()` (`startDate <= now <= endDate`); developer pages still show scheduled discounts. |
 
 ---
 

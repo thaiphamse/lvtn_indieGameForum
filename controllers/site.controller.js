@@ -5,6 +5,7 @@ const e = require('express');
 const { where, or } = require('sequelize');
 require('dotenv').config();
 var moment = require('moment'); // require
+const { activeDiscountWhere } = require('../utils/activeDiscount');
 const { calculateUserFollowProject } = require('../utils/userFollowProject');
 const { isPassportNumber } = require('validator');
 //Số dự án mới trong tuần
@@ -180,11 +181,7 @@ const getIndexPage = async (req, res) => {
       db.genre,
       {
         model: db.discount,
-        where: {
-          endDate: {
-            [db.Sequelize.Op.gte]: moment(new Date()).format('YYYY-MM-DD HH:mm:ss'),
-          },
-        },
+        where: activeDiscountWhere(),
         required: false,
       },
       db.tag,
@@ -240,11 +237,7 @@ const getIndexPage = async (req, res) => {
         where: { deletedAt: null },
       },
     ],
-    where: {
-      endDate: {
-        [db.Sequelize.Op.gte]: moment(new Date()).format('YYYY-MM-DD HH:mm:ss'),
-      },
-    },
+    where: activeDiscountWhere(),
     limit: 8,
     //sắp xếp theo số ngày còn lại từ ít đến nhiều
     order: [['endDate', 'ASC']],
@@ -345,11 +338,7 @@ const getProjectViewByClassificationPage = async (req, res) => {
       db.genre,
       {
         model: db.discount,
-        where: {
-          endDate: {
-            [db.Sequelize.Op.gte]: moment(new Date()).format('YYYY-MM-DD HH:mm:ss'),
-          },
-        },
+        where: activeDiscountWhere(),
         required: false,
       },
     ],
@@ -845,11 +834,7 @@ const getProjectViewPage = async (req, res) => {
       },
       {
         model: db.discount,
-        where: {
-          endDate: {
-            [db.Sequelize.Op.gte]: moment(new Date()).format('YYYY-MM-DD HH:mm:ss'),
-          },
-        },
+        where: activeDiscountWhere(),
         required: false,
       },
     ],
@@ -918,11 +903,7 @@ const getPayViewPage = async (req, res) => {
       },
       {
         model: db.discount,
-        where: {
-          endDate: {
-            [db.Sequelize.Op.gte]: moment(new Date()).format('YYYY-MM-DD HH:mm:ss'),
-          },
-        },
+        where: activeDiscountWhere(),
         required: false,
       },
       db.image,
@@ -990,7 +971,13 @@ const getLibaryPage = async (req, res) => {
     where: {
       id: userFollow.map((item) => item.projectId),
     },
-    include: [db.image, db.genre, db.classification, db.tag, db.discount],
+    include: [
+      db.image,
+      db.genre,
+      db.classification,
+      db.tag,
+      { model: db.discount, where: activeDiscountWhere(), required: false },
+    ],
   });
   projectFollow = JSON.parse(JSON.stringify(projectFollow));
   res.render('libary', {
