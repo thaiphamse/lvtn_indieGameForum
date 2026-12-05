@@ -58,7 +58,7 @@ app.use(passport.initialize());
 app.use(passport.session());
 app.use(passport.authenticate('session'));
 
-app.use(logger('tiny'));
+if (process.env.NODE_ENV !== 'test') app.use(logger('tiny'));
 
 app.use(express.static(path.join(__dirname, 'public')));
 

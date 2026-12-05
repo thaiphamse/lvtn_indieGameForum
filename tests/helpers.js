@@ -20,12 +20,7 @@ async function resetDb({ seed = true } = {}) {
   assertTestDatabase(env.DB_NAME);
   assertTestDatabase(db.sequelize.config.database);
 
-  await db.sequelize.query('SET FOREIGN_KEY_CHECKS = 0');
-  try {
-    await db.sequelize.sync({ force: true });
-  } finally {
-    await db.sequelize.query('SET FOREIGN_KEY_CHECKS = 1');
-  }
+  await db.sequelize.sync({ force: true });
 
   userSeq = 0;
   projectSeq = 0;
