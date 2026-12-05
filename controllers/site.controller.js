@@ -213,23 +213,25 @@ const getIndexPage = async (req, res) => {
   hotProjectId = JSON.parse(JSON.stringify(hotProjectId));
   console.log(hotProjectId, 'hotProject');
 
-  let hotProject = await db.project.findAll({
-    where: {
-      id: hotProjectId.map((item) => item.projectId),
-      isPublic: true,
-    },
-    include: [
-      db.user,
-      {
-        model: db.image,
-        limit: 4,
-        where: {
-          isCoverImageLarge: false,
+  const findHotProjects = (where) =>
+    db.project.findAll({
+      where: { ...where, isPublic: true },
+      include: [
+        db.user,
+        {
+          model: db.image,
+          limit: 4,
+          where: {
+            isCoverImageLarge: false,
+          },
         },
-      },
-    ],
-    limit: 4,
-  });
+      ],
+      order: [['updatedAt', 'DESC']],
+      limit: 4,
+    });
+  let hotProject = await findHotProjects({ id: hotProjectId.map((item) => item.projectId) });
+  // Chưa có dự án công khai nào được mua: hiện dự án mới nhất để banner không trống
+  if (hotProject.length === 0) hotProject = await findHotProjects({});
   let projectInDiscount = await db.discount.findAll({
     include: [
       {
@@ -902,12 +904,6 @@ const getProjectViewPage = async (req, res) => {
 };
 const getPayViewPage = async (req, res) => {
   let id = req.params.id;
-  let userId = req.user?.id || req.session?.user?.id;
-  let userDb = await db.user.findOne({
-    where: {
-      id: userId,
-    },
-  });
   let projectDB = await db.project.findOne({
     include: [
       db.classification,

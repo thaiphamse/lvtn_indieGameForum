@@ -46,7 +46,7 @@ Deploy thử từng rất chậm. Dưới đây là nguyên nhân **suy ra từ 
 
 ### Task 2.5: Query trang công khai
 
-- [ ] `getIndexPage`: `Promise.all`; `separate: true` cho include 1-N; gộp hai khóa `where` của `hotProject` (P1-5).
+- [ ] `getIndexPage`: `Promise.all`; `separate: true` cho include 1-N. (P1-5 `hotProject` đã sửa ở 0.2.)
 - [ ] Catalog: `findAndCountAll` + `distinct: true` cùng điều kiện lọc (P1-6); `page` ép số nguyên ≥ 1.
 - [ ] `getUserInfoHeader` là nơi duy nhất query user; `isLogin`/`isAdmin` dùng lại `req.user`. Bỏ `isLogin` gắn hai lần cho `/user/*`.
 - [ ] Test đếm query cho `/` và `/project/all`.

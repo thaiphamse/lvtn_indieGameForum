@@ -800,11 +800,6 @@ const getVerifyEmailPage = async (req, res) => {
 const verifyCode = async (req, res) => {
   let userId = req.params.id;
   let code = req.body.code;
-  let user_db = await db.user.findOne({
-    where: {
-      id: userId,
-    },
-  });
   //Kiểm tra code
   if (code == verifyEmailCode) {
     await db.user.update(
