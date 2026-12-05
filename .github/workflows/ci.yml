@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, refactor]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: indiegameforum_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASSWORD: ci_root_password
+          DB_NAME: indiegameforum_test
+          APP_URL: http://localhost:3000
+          SESSION_SECRET: ci-test-session-secret
+          ACCESS_TOKEN_SCKEY: ci-test-jwt-secret
+          MAIL_USER: ci@example.com
+          MAIL_PASS: ci-test-mail-pass
+          VNP_TMN_CODE: TESTTMN
+          VNP_HASH_SECRET: ci-test-vnp-secret
+          GOOGLE_CLIENT_ID: ci-google-client-id
+          GOOGLE_CLIENT_SECRET: ci-google-client-secret
+          PAYPAL_MODE: sandbox
+          PAYPAL_CLIENT_ID: ci-paypal-client-id
+          PAYPAL_CLIENT_SECRET: ci-paypal-client-secret
+          VND_TO_USD_EXCHANGE_RATE: '0.00004'
+          USD_TO_VND_EXCHANGE_RATE: '25.4'

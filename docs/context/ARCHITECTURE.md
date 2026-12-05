@@ -26,14 +26,13 @@ Core capabilities:
 | Payments | `vnpay` `^1.1.0` + `paypal-rest-sdk` `^1.8.1` (deprecated v1 SDK) | Sandbox configuration; return URLs built from `APP_URL` (`configs/env.js`) |
 | Email | `nodemailer` `^6.9.13` (Gmail SMTP) | Credentials loaded via `MAIL_USER` / `MAIL_PASS` (`configs/env.js`) |
 | Frontend UI | Bootstrap `5.3.2` (CDN), Bootstrap Icons `1.11.2`, FontAwesome `6.5.1`, CKEditor 5 `41.2.0` super-build (CDN), Chart.js, PhotoSwipe | Custom CSS per page under `public/stylesheets/`; vanilla JS under `public/javascripts/` + large inline `<script>` blocks in `.hbs` |
-| Testing / Linting | ESLint `^10.16.0`, Prettier `^3.10.2`, TypeScript `^6.0.3` (`npm run lint`, `format`, `typecheck`) | Configured in Task 0.2 (Node `>=22.18` native TS stripping verified); test runner & CI planned for Task 0.3 |
+| Testing / Linting | ESLint `^10.16.0`, Prettier `^3.10.2`, TypeScript `^6.0.3`, Vitest + Supertest (`npm run lint`, `format`, `typecheck`, `test`) | GitHub Actions CI (`.github/workflows/ci.yml`, Node 22 + MySQL 8) runs lint, typecheck, and tests against `indiegameforum_test` |
 
 ## 3. Runtime Boot & Request Lifecycle
 
 ```mermaid
 flowchart TD
-    Boot["bin/www (loads configs/env.js -> HTTP server, PORT)"] --> App["app.js"]
-    App --> Sync["db.sequelize.sync() -> async seed classifications, genres, tags, payment_methods"]
+    Boot["bin/www (loads configs/env.js -> scripts/init-db.js -> HTTP listen on PORT)"] --> App["app.js (pure Express app, no auto-sync)"]
     App --> MW1["CORS (origin: env.APP_URL) + body-parser (40mb) + express.json + cookieParser"]
     MW1 --> MW2["express-session (MemoryStore, env.SESSION_SECRET) + passport.initialize/session"]
     MW2 --> MW3["morgan('tiny') + express.static('public')"]
@@ -70,9 +69,16 @@ flowchart TD
 
 ```text
 lvtn_indieGameForum/
-├── app.js                      # Express app setup, DB sync + seed, global middleware, error handler
-├── bin/www                     # HTTP server entrypoint (PORT || 3000)
-├── package.json                # Dependencies and single `start` script
+├── app.js                      # Express app setup, global middleware, routes, error handler (no auto-sync)
+├── bin/www                     # HTTP server entrypoint (loads configs/env.js, calls initDb() before listen)
+├── package.json                # Dependencies and start/dev/lint/format/typecheck/test scripts
+├── vitest.config.js            # Vitest config (globals, fileParallelism: false, DB_NAME=indiegameforum_test)
+├── .github/workflows/ci.yml    # GitHub Actions CI (Node 22 + MySQL 8: lint, typecheck, test)
+├── scripts/
+│   └── init-db.js              # Sequelize sync() + awaited for...of default seed (incl. User/Admin roles)
+├── tests/
+│   ├── helpers.js              # resetDb (_test guard), createUser, loginAs, createProject, closeDb
+│   └── smoke.test.js           # Smoke routes, auth redirect, empty DB, hotProject banner tests
 ├── configs/
 │   ├── env.js                  # Loads dotenv, validates required env vars, exports frozen `env`
 │   ├── db.js                   # MySQL config reading DB_* from `configs/env.js`

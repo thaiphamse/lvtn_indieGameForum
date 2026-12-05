@@ -4,12 +4,11 @@
 
 ## 1. Connection & Sync Behavior
 
-- **Dialect**: MySQL (`mysql2`), database `indiegameforum`, configured in `configs/db.js` (hardcoded credentials).
+- **Dialect**: MySQL (`mysql2`), configured via `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` in `configs/db.js` / `configs/env.js` (`indiegameforum` for dev/demo, `indiegameforum_test` for Vitest tests).
 - **ORM Init**: `models/index.js` initializes Sequelize with `logging: false` and deprecated `operatorsAliases: false`.
-- **Schema Lifecycle**: `app.js:24` calls `db.sequelize.sync()` on every server boot (no `alter`/`force`, no Sequelize migrations).
-- **Seed Data on Boot (`app.js:24-90`)**:
-  - Seeds `classification` (`configs/classifications.json` — 5 records), `genre` (`configs/genres.json` — 11 records), `tag` (`configs/tags.json` — 10 records), and `payment_method` (`vnpay`, `paypal`).
-  - **Not seeded on boot**: `role` (`User`, `Admin`). `User` is lazily created on first local register (`auth.controller.js:40`) or Google OAuth signup (`routes/passport.js:46`). `Admin` must currently be inserted manually in MySQL.
+- **Schema Lifecycle**: `scripts/init-db.js` calls `db.sequelize.sync()` and awaited `for...of` seeding; `bin/www` invokes `initDb()` before `server.listen()`. `require('./app')` does **not** sync or seed automatically. Tests reset schema via `tests/helpers.js` `resetDb()`, which enforces `dbName.endsWith('_test')` before calling `sync({ force: true })`.
+- **Seed Data (`scripts/init-db.js`)**:
+  - Seeds `role` (`User`, `Admin`), `classification` (`configs/classifications.json` — 5 records), `genre` (`configs/genres.json` — 11 records), `tag` (`configs/tags.json` — 10 records), and `payment_method` (`vnpay`, `paypal`).
 
 ## 2. Entity-Relationship Diagram
 

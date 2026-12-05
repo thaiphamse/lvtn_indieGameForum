@@ -28,6 +28,22 @@ module.exports = [
     },
   },
   {
+    files: ['tests/**/*.{js,ts}'],
+    languageOptions: {
+      globals: {
+        describe: 'readonly',
+        it: 'readonly',
+        test: 'readonly',
+        expect: 'readonly',
+        beforeAll: 'readonly',
+        afterAll: 'readonly',
+        beforeEach: 'readonly',
+        afterEach: 'readonly',
+        vi: 'readonly',
+      },
+    },
+  },
+  {
     files: ['public/javascripts/**/*.js'],
     ...js.configs.recommended,
     languageOptions: {

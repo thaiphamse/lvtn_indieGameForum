@@ -8,7 +8,6 @@ const logger = require('morgan');
 const indexRouter = require('./routes/index');
 const usersRouter = require('./routes/site.router');
 const { log } = require('debug');
-const db = require('./models/index');
 const route = require('./routes/index.js');
 const passport = require('passport');
 const session = require('express-session');
@@ -16,79 +15,8 @@ const app = express();
 const hbsViewEngineConfig = require('./configs/hbsEngine');
 const bodyParser = require('body-parser');
 const cors = require('cors');
-const classifications = require('./configs/classifications.json');
-const genres = require('./configs/genres.json');
-const tags = require('./configs/tags.json');
 
 const authMiddleware = require('./middlewares/auth.middleware');
-
-db.sequelize
-  .sync()
-  .then(() => {
-    //Kiểm tra và thêm các dụ liệu mặc định vào trang web
-    //Bảng  phân loại
-
-    classifications.forEach(async (classification) => {
-      await db.classification.findOrCreate({
-        where: {
-          name: classification.VIName,
-        },
-        defaults: {
-          name: classification.VIName,
-          description: classification.description,
-        },
-      });
-    });
-
-    //Bảng nhãn
-    genres.forEach(async (genre) => {
-      await db.genre.findOrCreate({
-        where: {
-          name: genre.name,
-        },
-        defaults: {
-          name: genre.name,
-          description: genre.description,
-        },
-      });
-    });
-
-    //Bảng tag
-    tags.forEach(async (tag) => {
-      await db.tag.findOrCreate({
-        where: {
-          name: tag.name,
-        },
-        defaults: {
-          name: tag.name,
-          description: tag.description,
-        },
-      });
-    });
-
-    // Thêm bảng payment_method
-    db.payment_method.findOrCreate({
-      where: {
-        name: 'vnpay',
-      },
-      defaults: {
-        name: 'vnpay',
-      },
-    });
-    // Thêm bảng payment_method
-    db.payment_method.findOrCreate({
-      where: {
-        name: 'paypal',
-      },
-      defaults: {
-        name: 'paypal',
-      },
-    });
-    console.log('Synced db.');
-  })
-  .catch((err) => {
-    console.log('Failed to sync db: ' + err.message);
-  });
 
 hbsViewEngineConfig(app);
 

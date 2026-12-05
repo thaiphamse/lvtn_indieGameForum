@@ -36,11 +36,11 @@ Tuần tự 0.1 → 0.7. Đọc `README.md` trước.
 
 **Produces:** `require('../app')` trả Express app, **không** tự sync/seed. `tests/helpers.js`: `resetDb()`, `createUser({ role })` → `{ user, password }`, `loginAs(user, password)` → supertest agent, `createProject(owner, attrs)`.
 
-- [ ] Chuyển `sync()` + seed sang `scripts/init-db.js`; `bin/www` gọi nó trước `listen`. Sửa `forEach(async)` thành `for…of`, seed thêm roles `User`, `Admin`.
-- [ ] `resetDb()` được phép `sync({ force: true })` **chỉ khi** tên DB kết thúc bằng `_test`, ngược lại throw.
-- [ ] Smoke test: `GET /`, `/project/all`, `/forum`, `/login` → 200; `GET /user/projects` chưa đăng nhập → 302 `/login`; trang `/` với DB trống vẫn 200.
-- [ ] Test trang chủ: chưa có payment nào → `hotProject` là các dự án public mới nhất; có payment → là dự án được mua.
-- [ ] CI: Node 22, service MySQL 8, chạy lint + typecheck + test.
+- [x] Chuyển `sync()` + seed sang `scripts/init-db.js`; `bin/www` gọi nó trước `listen`. Sửa `forEach(async)` thành `for…of`, seed thêm roles `User`, `Admin`.
+- [x] `resetDb()` được phép `sync({ force: true })` **chỉ khi** tên DB kết thúc bằng `_test`, ngược lại throw.
+- [x] Smoke test: `GET /`, `/project/all`, `/forum`, `/login` → 200; `GET /user/projects` chưa đăng nhập → 302 `/login`; trang `/` với DB trống vẫn 200.
+- [x] Test trang chủ: chưa có payment nào → `hotProject` là các dự án public mới nhất; có payment → là dự án được mua.
+- [x] CI: Node 22, service MySQL 8, chạy lint + typecheck + test.
 
 **Kiểm tra:** `npm test` pass local và trên GitHub Actions.
 
