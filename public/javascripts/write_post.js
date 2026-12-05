@@ -227,8 +227,7 @@ editor_1.then(async (editor) => {
     let content = await editor.getData();
     console.log(content);
     let tags = document.querySelectorAll('.tagNameChoosing.badge');
-    let tagsChoosingCheck = tagsChoosing;
-    tagsChoosing = [];
+    const tagsChoosing = [];
     Array.from(tags).map((tag) => {
       console.log(tag.textContent);
       tagsChoosing.push(tag.textContent);

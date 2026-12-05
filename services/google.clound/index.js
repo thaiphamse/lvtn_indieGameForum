@@ -197,7 +197,7 @@ var that = (module.exports = {
       return file;
     } catch (err) {
       // TODO(developer) - Handle error
-      console.log(error);
+      console.log(err);
       console.log('Hết hạn token google');
       throw err;
     }

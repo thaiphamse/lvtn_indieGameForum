@@ -332,7 +332,6 @@ updateBtn.addEventListener('click', async (e) => {
 
   if (newScreenShot.length === 0) {
     console.log('Upload ảnh màn cũ');
-    newScreenShot = 'No';
     await uploadImage({ href: hrefScreenShotInServer, projectId: projectId });
   } else {
     console.log('Upload ảnh màn cũ và mới');

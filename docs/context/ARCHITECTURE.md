@@ -26,7 +26,7 @@ Core capabilities:
 | Payments | `vnpay` `^1.1.0` + `paypal-rest-sdk` `^1.8.1` (deprecated v1 SDK) | Sandbox configuration; return URLs built from `APP_URL` (`configs/env.js`) |
 | Email | `nodemailer` `^6.9.13` (Gmail SMTP) | Credentials loaded via `MAIL_USER` / `MAIL_PASS` (`configs/env.js`) |
 | Frontend UI | Bootstrap `5.3.2` (CDN), Bootstrap Icons `1.11.2`, FontAwesome `6.5.1`, CKEditor 5 `41.2.0` super-build (CDN), Chart.js, PhotoSwipe | Custom CSS per page under `public/stylesheets/`; vanilla JS under `public/javascripts/` + large inline `<script>` blocks in `.hbs` |
-| Testing / Linting | **None** | No test runner, linter, formatter, or CI pipeline |
+| Testing / Linting | ESLint `^10.16.0`, Prettier `^3.10.2`, TypeScript `^6.0.3` (`npm run lint`, `format`, `typecheck`) | Configured in Task 0.2 (Node `>=22.18` native TS stripping verified); test runner & CI planned for Task 0.3 |
 
 ## 3. Runtime Boot & Request Lifecycle
 
@@ -64,8 +64,7 @@ flowchart TD
 4. **Unserved `/uploads` directory**:
    - `app.js:138` only serves `public/`.
    - `POST /api/v1/editor/upload-image` saves files to `uploads/` and returns `/uploads/<filename>`, which 404s.
-5. **Circular unused import**:
-   - `controllers/site.controller.js:9` has `const { set, all } = require("../app")` (unused, creates circular require with `app.js`).
+5. ~~**Circular unused import**~~: Removed in Task 0.2 (`require("../app")` & `require("paypal-rest-sdk")` deleted from `controllers/site.controller.js`).
 
 ## 4. Directory Structure
 
@@ -136,7 +135,6 @@ lvtn_indieGameForum/
   - `models/image.model.js` and `models/user.model.js` intercept `drive.google.com/file/d/<id>/...` in Sequelize setters and rewrite to `https://lh3.googleusercontent.com/d/<id>`.
 - Known flaws:
   - `uploadImageFile` and `uploadCompressedFile` catch errors and *return* the error object instead of throwing, causing callers to crash on `fileResponse.data.webViewLink`.
-  - `searchFolder` references undefined variable `error` instead of `err` in its `catch` block (`line 210`).
   - Temp file cleanup (`fs.unlink`) is commented out, leaking disk space in `uploads/`.
 
 ### Payment Gateways (`controllers/user.controller.js`)

@@ -2,8 +2,15 @@
   "name": "lvtn-indiegameforum",
   "version": "0.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "start": "node --max-old-space-size=2048 ./bin/www"
+    "start": "node --max-old-space-size=2048 ./bin/www",
+    "dev": "node --watch ./bin/www",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ckeditor/ckeditor5-ckfinder": "^41.3.1",
@@ -35,5 +42,15 @@
     "validator": "^13.11.0",
     "vi": "^1.0.0",
     "vnpay": "^1.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

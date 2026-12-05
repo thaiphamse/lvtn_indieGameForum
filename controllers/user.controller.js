@@ -169,7 +169,7 @@ const payWithPaypal = async (req, res) => {
   });
 
   discount = JSON.parse(JSON.stringify(discount));
-  let amount = 0;
+  let amount;
   if (!discount) {
     amount = project_db.price * parseFloat(VND_TO_USD_EXCHANGE_RATE);
   } else
@@ -388,7 +388,7 @@ const payWithVnpay = async (req, res) => {
     },
   });
   discount = JSON.parse(JSON.stringify(discount));
-  let amount = 0;
+  let amount;
   project_name = project_db.name;
   if (!discount) {
     amount = project_db.price;
@@ -408,7 +408,7 @@ function sortObject(obj) {
   let str = [];
   let key;
   for (key in obj) {
-    if (obj.hasOwnProperty(key)) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
       str.push(encodeURIComponent(key));
     }
   }
@@ -805,7 +805,6 @@ const verifyCode = async (req, res) => {
       id: userId,
     },
   });
-  user_db = JSON.parse(JSON.stringify(user_db));
   //Kiểm tra code
   if (code == verifyEmailCode) {
     await db.user.update(

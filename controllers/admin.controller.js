@@ -8,10 +8,10 @@ const getAdminDashboard = async (req, res) => {
   //Tổng doanh thu
   //Biểu đồ doanh thu trong tuần
 
-  let totalProject = 0;
-  let totalPosts = 0;
-  let totalDeveloper = 0;
-  let totalUser = 0;
+  let totalProject;
+  let totalPosts;
+  let totalDeveloper;
+  let totalUser;
   let newUserInMonth = 0;
   let totalRevenue = 0; //doanh thu -> lấy 2% trên mỗi thanh toán
 
@@ -35,7 +35,6 @@ const getAdminDashboard = async (req, res) => {
       console.log(totalRevenue);
     }
   });
-  totalRevenue = totalRevenue;
   totalRevenue = parseInt(totalRevenue);
   totalProject = await db.project.count();
   totalPosts = await db.post.count({
@@ -84,7 +83,7 @@ const getAdminDashboard = async (req, res) => {
   let year = new Date().getFullYear();
   for (let i = 0; i < 6; i++) {
     let monthRevenue = 0;
-    let monthName = '';
+    let monthName;
     if (month === 0) {
       month = 12;
       year -= 1;

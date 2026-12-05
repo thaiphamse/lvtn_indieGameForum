@@ -1,0 +1,9 @@
+node_modules/
+uploads/
+package-lock.json
+docs/
+*.hbs
+*.md
+public/stylesheets/forum.css
+public/javascripts/photoswipe*
+public/stylesheets/photoswipe*

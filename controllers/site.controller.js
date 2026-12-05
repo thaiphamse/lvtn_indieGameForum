@@ -3,10 +3,8 @@ const drive = require('../services/google.clound/index');
 const { experience } = require('../configs/constraint');
 const e = require('express');
 const { where, or } = require('sequelize');
-const { order } = require('paypal-rest-sdk');
 require('dotenv').config();
 var moment = require('moment'); // require
-const { set, all } = require('../app');
 const { calculateUserFollowProject } = require('../utils/userFollowProject');
 const { isPassportNumber } = require('validator');
 //Số dự án mới trong tuần
@@ -218,6 +216,7 @@ const getIndexPage = async (req, res) => {
   let hotProject = await db.project.findAll({
     where: {
       id: hotProjectId.map((item) => item.projectId),
+      isPublic: true,
     },
     include: [
       db.user,
@@ -229,9 +228,6 @@ const getIndexPage = async (req, res) => {
         },
       },
     ],
-    where: {
-      isPublic: true,
-    },
     limit: 4,
   });
   let projectInDiscount = await db.discount.findAll({
@@ -912,7 +908,6 @@ const getPayViewPage = async (req, res) => {
       id: userId,
     },
   });
-  userDb = JSON.parse(JSON.stringify(userDb));
   let projectDB = await db.project.findOne({
     include: [
       db.classification,

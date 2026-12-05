@@ -21,12 +21,12 @@ Tuần tự 0.1 → 0.7. Đọc `README.md` trước.
 
 **Files:** tạo `eslint.config.js`, `.prettierrc`, `tsconfig.json`, `.git-blame-ignore-revs`; sửa `package.json`, `.gitignore`.
 
-- [ ] Bỏ `package-lock.json` khỏi `.gitignore` và commit lockfile (CI cần).
-- [ ] `engines.node: ">=22.18"`. Script: `dev` (`node --watch ./bin/www`), `lint`, `format`, `typecheck` (`tsc --noEmit`).
-- [ ] `tsconfig.json`: `allowJs: true`, `checkJs: false`, `noEmit: true`, `strict: true`, `erasableSyntaxOnly: true`, `module: "nodenext"`.
-- [ ] Thử một file `.ts` tạm export bằng `module.exports`, `require` từ `.js`, chạy bằng `node`. Chạy được thì xóa file thử; không được thì dừng và hỏi.
-- [ ] Prettier toàn repo trong **commit riêng**, ghi hash vào `.git-blame-ignore-revs`. Không format `docs/`, `public/stylesheets/forum.css`, bundle `photoswipe*`.
-- [ ] ESLint: chỉ sửa lỗi thật (biến chưa khai báo như `error` ở `google.clound/index.js`, `key` ở `sortObject`). Xóa import rác `require("../app")`, `require("paypal-rest-sdk")` trong `site.controller.js`.
+- [x] Bỏ `package-lock.json` khỏi `.gitignore` và commit lockfile (CI cần).
+- [x] `engines.node: ">=22.18"`. Script: `dev` (`node --watch ./bin/www`), `lint`, `format`, `typecheck` (`tsc --noEmit`).
+- [x] `tsconfig.json`: `allowJs: true`, `checkJs: false`, `noEmit: true`, `strict: true`, `erasableSyntaxOnly: true`, `module: "nodenext"`.
+- [x] Thử một file `.ts` tạm export bằng `module.exports`, `require` từ `.js`, chạy bằng `node`. Chạy được thì xóa file thử; không được thì dừng và hỏi.
+- [x] Prettier toàn repo trong **commit riêng**, ghi hash vào `.git-blame-ignore-revs`. Không format `docs/`, `public/stylesheets/forum.css`, bundle `photoswipe*`.
+- [x] ESLint: chỉ sửa lỗi thật (biến chưa khai báo như `error` ở `google.clound/index.js`, `key` ở `sortObject`). Xóa import rác `require("../app")`, `require("paypal-rest-sdk")` trong `site.controller.js`.
 
 **Kiểm tra:** `npm run lint`, `npm run typecheck` exit 0.
 
