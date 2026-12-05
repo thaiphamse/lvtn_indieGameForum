@@ -48,14 +48,14 @@ Tuần tự 0.1 → 0.7. Đọc `README.md` trước.
 
 **Files:** `controllers/user.controller.js`; test `tests/payment.test.js`.
 
-- [ ] Test: `POST /user/payment/free/:id` với project giá > 0 → 403, không có payment mới. Giá 0 (hoặc giảm 100% đang hiệu lực), public → tạo payment.
-- [ ] `payWithFree`: chặn như trên; sửa biến view `redirect` → `redirectURL`.
-- [ ] Bỏ biến global `project_id`, `total`, `project_name`, `payvnpay_email`. Lưu `req.session.pendingOrders[ref] = { projectId, userId, amount, currency }`; `ref` = `vnp_TxnRef` (sinh bằng `crypto.randomUUID()` bỏ dấu `-`) hoặc PayPal `payment.id`.
+- [x] Test: `POST /user/payment/free/:id` với project giá > 0 → 403, không có payment mới. Giá 0 (hoặc giảm 100% đang hiệu lực), public → tạo payment.
+- [x] `payWithFree`: chặn như trên; sửa biến view `redirect` → `redirectURL`.
+- [x] Bỏ biến global `project_id`, `total`, `project_name`, `payvnpay_email`. Lưu `req.session.pendingOrders[ref] = { projectId, userId, amount, currency }`; `ref` = `vnp_TxnRef` (sinh bằng `crypto.randomUUID()` bỏ dấu `-`) hoặc PayPal `payment.id`.
   `shortcut:` mất đơn đang chờ khi restart; Phase 4.3 chuyển vào DB.
-- [ ] Test VNPay (tự ký bằng secret test): `vnp_ResponseCode=24` → không tạo payment; sai chữ ký → không; amount khác đơn đã lưu → không; hợp lệ → đúng 1 payment; gọi lại cùng URL → vẫn 1 payment, 1 mail.
-- [ ] Return VNPay: yêu cầu `ResponseCode` và `TransactionStatus` đều `00`, `vnp_Amount / 100` bằng amount đã lưu, `transactionId` chưa tồn tại; `Buffer.from`; chỉ `res.render` một lần.
-- [ ] PayPal success: lấy đơn theo `paymentId`; lỗi execute → render trang thất bại, **không `throw`** trong callback.
-- [ ] Mã OTP: `req.session.emailOtp = { code, expiresAt }` (10 phút) thay `verifyEmailCode`; sửa chỗ so sánh/log nhầm hàm `verifyCode`.
+- [x] Test VNPay (tự ký bằng secret test): `vnp_ResponseCode=24` → không tạo payment; sai chữ ký → không; amount khác đơn đã lưu → không; hợp lệ → đúng 1 payment; gọi lại cùng URL → vẫn 1 payment, 1 mail.
+- [x] Return VNPay: yêu cầu `ResponseCode` và `TransactionStatus` đều `00`, `vnp_Amount / 100` bằng amount đã lưu, `transactionId` chưa tồn tại; `Buffer.from`; chỉ `res.render` một lần.
+- [x] PayPal success: lấy đơn theo `paymentId`; lỗi execute → render trang thất bại, **không `throw`** trong callback.
+- [x] Mã OTP: `req.session.emailOtp = { code, expiresAt }` (10 phút) thay `verifyEmailCode`; sửa chỗ so sánh/log nhầm hàm `verifyCode`.
 
 ### Task 0.5: Auth API, IDOR, upload state (P0-2, P0-5, P1-1)
 

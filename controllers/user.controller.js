@@ -19,7 +19,37 @@ const vnp_TmnCode = env.VNP_TMN_CODE; // Mã website của bạn
 const vnp_HashSecret = env.VNP_HASH_SECRET; // Khóa bảo mật của bạn
 const returnUrl = `${env.APP_URL}/user/order/vnpay_return/`;
 
-let verifyEmailCode;
+const EMAIL_OTP_TTL_MS = 10 * 60 * 1000;
+
+async function findActiveDiscount(projectId) {
+  const now = new Date();
+  return db.discount.findOne({
+    where: {
+      projectId,
+      startDate: { [db.Sequelize.Op.lte]: now },
+      endDate: { [db.Sequelize.Op.gte]: now },
+    },
+    raw: true,
+  });
+}
+
+async function sendMailSafe(mailOptions) {
+  try {
+    await transporter.sendMail(mailOptions);
+  } catch (err) {
+    console.error('Failed to send email:', err);
+  }
+}
+
+function isSignatureValid(providedHash, expectedHash) {
+  if (typeof providedHash !== 'string' || providedHash.length !== expectedHash.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(
+    Buffer.from(providedHash.toLowerCase(), 'utf-8'),
+    Buffer.from(expectedHash.toLowerCase(), 'utf-8'),
+  );
+}
 
 const vnpayClient = new VNPay({
   api_Host: 'https://sandbox.vnpayment.vn',
@@ -142,46 +172,30 @@ const uploadProject = async (req, res) => {
     console.log(error);
   }
 };
-let project_id = 0;
-let total = 0;
-let project_name = '';
 const payWithPaypal = async (req, res) => {
-  project_id = req.params.id;
-  let payer_email = req.session?.user?.email ?? req.user?.email;
-  // console.log(process.env.PAYPAL_MODE, process.env.PAYPAL_CLIENT_ID, process.env.PAYPAL_CLIENT_SECRET)
-  //Tính toán tiền phải thanh toán
-  // Qui đổi ngoại tệ
-  // Tỷ giá hối đoái từ VND sang USD (ví dụ)
+  const projectId = Number(req.params.id);
+  const currentUser = req.session?.user ?? req.user;
+
   let project_db = await db.project.findOne({
     where: {
-      id: project_id,
+      id: projectId,
     },
   });
+  if (!project_db) {
+    return res.status(404).render('payment_return', {
+      title: 'Thông tin thanh toán',
+      message: 'Không tìm thấy dự án.',
+      redirectURL: '/user/libary',
+    });
+  }
   project_db = JSON.parse(JSON.stringify(project_db));
 
-  let discount = await db.discount.findOne({
-    where: {
-      projectId: project_db.id,
-      endDate: {
-        [db.Sequelize.Op.gte]: moment().format('YYYY-MM-DD HH:mm:ss'),
-      },
-    },
-  });
-
-  discount = JSON.parse(JSON.stringify(discount));
-  let amount;
-  if (!discount) {
-    amount = project_db.price * parseFloat(VND_TO_USD_EXCHANGE_RATE);
-  } else
-    amount =
-      (project_db.price - (project_db.price * discount.discountValuePercent) / 100) *
-      parseFloat(VND_TO_USD_EXCHANGE_RATE); // Lấy số tiền từ yêu cầu
-
-  project_name = project_db.name;
-  //Lấy ra giá của project và giảm giá sau đó đổi ra tiền đô
-  amount = Math.round(amount * 100) / 100;
-  total = amount;
-  console.log(amount);
+  const discount = await findActiveDiscount(project_db.id);
+  const basePrice = Number(project_db.price);
+  const discountedVnd = discount
+    ? basePrice - (basePrice * Number(discount.discountValuePercent)) / 100
+    : basePrice;
+  const amount = Math.round(discountedVnd * parseFloat(VND_TO_USD_EXCHANGE_RATE) * 100) / 100;
 
   // Tạo đơn hàng
   const create_payment_json = {
@@ -206,21 +220,77 @@ const payWithPaypal = async (req, res) => {
   paypal.payment.create(create_payment_json, function (error, payment) {
     if (error) {
       console.log(error);
-    } else {
-      for (let i = 0; i < payment.links.length; i++) {
-        if (payment.links[i].rel === 'approval_url') {
-          res.redirect(payment.links[i].href);
-        }
-      }
+      return res.status(502).render('payment_return', {
+        title: 'Thông tin thanh toán',
+        message: 'Không thể khởi tạo thanh toán PayPal! Vui lòng thử lại.',
+        redirectURL: '/user/libary',
+      });
     }
+
+    const approvalLink = payment.links?.find((link) => link.rel === 'approval_url');
+    if (!approvalLink) {
+      return res.status(502).render('payment_return', {
+        title: 'Thông tin thanh toán',
+        message: 'Không nhận được liên kết thanh toán PayPal.',
+        redirectURL: '/user/libary',
+      });
+    }
+
+    // shortcut: pending orders live in session and are lost on restart; Phase 4.3 moves them to DB.
+    req.session.pendingOrders = req.session.pendingOrders || {};
+    req.session.pendingOrders[payment.id] = {
+      projectId: project_db.id,
+      userId: currentUser.id,
+      amount: Number(amount),
+      currency: 'USD',
+    };
+
+    return res.redirect(approvalLink.href);
   });
 };
 const paypalSuccess = async (req, res) => {
-  // Xử lý kết quả thanh toán thành công
-  let payer_email = req.session?.user?.email ?? req.user?.email;
-
+  const currentUser = req.session?.user ?? req.user;
   const payerId = req.query.PayerID;
   const paymentId = req.query.paymentId;
+
+  const renderFailure = (
+    statusCode = 400,
+    message = 'Thanh toán PayPal thất bại! Vui lòng thử lại.',
+  ) =>
+    res.status(statusCode).render('payment_return', {
+      title: 'Thông tin thanh toán',
+      message,
+      redirectURL: '/user/libary',
+    });
+
+  const renderSuccess = () =>
+    res.render('payment_return', {
+      title: 'Thông tin thanh toán',
+      message:
+        'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
+      redirectURL: '/user/libary',
+    });
+
+  if (!paymentId || !payerId) {
+    return renderFailure();
+  }
+
+  const existingPayment = await db.payment.findOne({
+    where: {
+      transactionId: String(paymentId),
+    },
+  });
+  if (existingPayment) {
+    if (existingPayment.userId === currentUser.id) {
+      return renderSuccess();
+    }
+    return renderFailure();
+  }
+
+  const pendingOrder = req.session.pendingOrders?.[paymentId];
+  if (!pendingOrder || pendingOrder.userId !== currentUser.id) {
+    return renderFailure();
+  }
 
   const execute_payment_json = {
     payer_id: payerId,
@@ -228,16 +298,63 @@ const paypalSuccess = async (req, res) => {
 
   paypal.payment.execute(paymentId, execute_payment_json, async function (error, payment) {
     if (error) {
-      console.log(error.response);
-      throw error;
-    } else {
-      console.log(payment);
-      console.log(payment.id);
+      console.log(error.response || error);
+      return renderFailure(400, 'Thanh toán PayPal thất bại! Vui lòng thử lại.');
+    }
 
-      // Gửi email thông báo khi thanh toán thành công
+    try {
+      const payment_method_db = await db.payment_method.findOne({
+        where: {
+          name: 'paypal',
+        },
+      });
+      let project_db = await db.project.findOne({
+        where: {
+          id: pendingOrder.projectId,
+        },
+        include: [
+          {
+            model: db.version,
+            order: [['createdAt', 'DESC']],
+          },
+        ],
+      });
+      if (!project_db) {
+        return renderFailure(404, 'Không tìm thấy dự án cho đơn thanh toán này.');
+      }
+      project_db = JSON.parse(JSON.stringify(project_db));
+
+      const payer = await db.user.findByPk(pendingOrder.userId);
+      if (!payer) {
+        return renderFailure();
+      }
+
+      const paidTotal = payment.transactions?.[0]?.amount?.total ?? pendingOrder.amount;
+
+      await db.payment.create({
+        userId: payer.id,
+        transactionId: payment.id,
+        projectId: project_db.id,
+        status: 'Success',
+        dateOfPayment: new Date(),
+        amount: project_db.price * parseFloat(VND_TO_USD_EXCHANGE_RATE),
+        lastPrice: paidTotal,
+        paymentMethodId: payment_method_db.id,
+      });
+
+      delete req.session.pendingOrders[paymentId];
+
+      if (project_db.versions?.[0]?.versionFolderId) {
+        await ggdrive.shareFile({
+          fileId: project_db.versions[0].versionFolderId,
+          emailToShare: payer.email,
+          shareToUser: true,
+        });
+      }
+
       const mailOptions = {
         from: 'Admin Indie Game VN (-.-)',
-        to: payer_email,
+        to: payer.email,
         subject: 'Thông báo thanh toán dự án thành công',
         text: 'Your payment was successful. Thank you for your purchase.',
         html: `<!DOCTYPE html>
@@ -285,8 +402,8 @@ const paypalSuccess = async (req, res) => {
         <p>Thanh toán thành công. Cảm ơn bạn!</p>
         <p>Chi tiết thanh toán:</p>
         <ul>
-            <li><strong>Product:</strong>${project_name}</li>
-            <li><strong>Price:</strong> ${payment.transactions[0].amount.total}</li>
+            <li><strong>Product:</strong>${project_db.name}</li>
+            <li><strong>Price:</strong> ${paidTotal}</li>
         </ul>
         <p>If you have any questions, please feel free to contact us.</p>
         <p>Nếu bạn có câu hỏi nào, xin vui lòng liên hệ với chúng tôi</p>
@@ -301,99 +418,51 @@ const paypalSuccess = async (req, res) => {
 `,
       };
 
-      // Lưu thông tin giao dịch vào db
-
-      //Lấy ra phương thức thanh toán
-      let payment_method_db = await db.payment_method.findOne({
-        where: {
-          name: 'paypal',
-        },
-      });
-      //Lấy ra userId và ProjectId
-      let project_db = await db.project.findOne({
-        where: {
-          id: project_id,
-        },
-        include: [
-          {
-            model: db.version,
-            order: [['createdAt', 'DESC']],
-          },
-        ],
-      });
-      project_db = JSON.parse(JSON.stringify(project_db));
-      let payer = await db.user.findOne({
-        where: {
-          email: payer_email,
-        },
-      });
-      console.log(project_db);
-      //Lưu thông tin giao dịch
-      await db.payment.create({
-        userId: payer.id,
-        transactionId: payment.id,
-        projectId: project_db.id,
-        status: 'Success',
-        dateOfPayment: new Date(),
-        amount: project_db.price * VND_TO_USD_EXCHANGE_RATE,
-        lastPrice: payment.transactions[0].amount.total,
-        paymentMethodId: payment_method_db.id,
-      });
-      //share thư mục phiên bản file tải game
-      await ggdrive.shareFile({
-        fileId: project_db.versions[0].versionFolderId,
-        emailToShare: payer.email,
-        shareToUser: true,
-      });
-      transporter.sendMail(mailOptions, function (error, info) {
-        if (error) {
-          console.log(error);
-        } else {
-          console.log('Email sent: ' + info.response);
-          //
-          res.render('payment_return', {
-            title: 'Thông tin thanh toán',
-            message:
-              'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
-            redirectURL: '/user/libary',
-          });
-        }
-      });
+      await sendMailSafe(mailOptions);
+      return renderSuccess();
+    } catch (err) {
+      console.error(err);
+      return renderFailure(500, 'Đã xảy ra lỗi khi xác nhận thanh toán PayPal.');
     }
   });
 };
 const paypalCancel = async (req, res) => {
   res.send('Thanh toán đã bị hủy bỏ');
 };
-let payvnpay_email = '';
 const payWithVnpay = async (req, res) => {
-  project_id = req.params.id;
-  payvnpay_email = req.session?.user?.email ?? req.user?.email;
-  //randome tnx
-  const tnx = 'Zacofnj8' + Math.floor(Math.random() * 1000); // Generate your own transaction code
+  const projectId = Number(req.params.id);
+  const currentUser = req.session?.user ?? req.user;
+  const tnx = crypto.randomUUID().replace(/-/g, '');
 
   let project_db = await db.project.findOne({
     where: {
-      id: project_id,
+      id: projectId,
     },
   });
+  if (!project_db) {
+    return res.status(404).render('payment_return', {
+      title: 'Chi tiết thanh toán VNPay',
+      message: 'Không tìm thấy dự án.',
+      redirectURL: '/user/libary',
+    });
+  }
   project_db = JSON.parse(JSON.stringify(project_db));
-  //Lấy giảm giá của project này:
-  let discount = await db.discount.findOne({
-    where: {
-      projectId: project_db.id,
-      endDate: {
-        [db.Sequelize.Op.gte]: moment().format('YYYY-MM-DD HH:mm:ss'),
-      },
-    },
-  });
-  discount = JSON.parse(JSON.stringify(discount));
-  let amount;
-  project_name = project_db.name;
-  if (!discount) {
-    amount = project_db.price;
-  } else amount = project_db.price - (project_db.price * discount.discountValuePercent) / 100; // Lấy số tiền từ yêu cầu //Tính toán từ giảm giá
-  console.log(amount);
+
+  const discount = await findActiveDiscount(project_db.id);
+  const basePrice = Number(project_db.price);
+  const amount = discount
+    ? Math.round(basePrice - (basePrice * Number(discount.discountValuePercent)) / 100)
+    : basePrice;
+
+  // shortcut: pending orders live in session and are lost on restart; Phase 4.3 moves them to DB.
+  req.session.pendingOrders = req.session.pendingOrders || {};
+  req.session.pendingOrders[tnx] = {
+    projectId: project_db.id,
+    userId: currentUser.id,
+    amount: Number(amount),
+    currency: 'VND',
+  };
+
   const urlString = vnpayClient.buildPaymentUrl({
     vnp_Amount: amount,
     vnp_IpAddr: '192.168.0.1',
@@ -401,7 +470,7 @@ const payWithVnpay = async (req, res) => {
     vnp_TxnRef: tnx,
     vnp_OrderInfo: `Thanh toan cho ma GD: ${tnx},`,
   });
-  res.redirect(urlString);
+  return res.redirect(urlString);
 };
 function sortObject(obj) {
   let sorted = {};
@@ -419,58 +488,129 @@ function sortObject(obj) {
   return sorted;
 }
 const payWithVnpayReturn = async (req, res) => {
-  let vnp_Params = req.query;
+  const currentUser = req.session?.user ?? req.user;
+  const vnp_Params = { ...req.query };
 
-  let secureHash = vnp_Params['vnp_SecureHash'];
-  let amount = vnp_Params['vnp_Amount'];
+  const secureHash = vnp_Params.vnp_SecureHash;
+  const vnpAmountRaw = vnp_Params.vnp_Amount;
+  const vnpResponseCode = vnp_Params.vnp_ResponseCode;
+  const vnpTransactionStatus = vnp_Params.vnp_TransactionStatus;
+  const vnpTxnRef = vnp_Params.vnp_TxnRef;
+  const vnpTransactionNo = vnp_Params.vnp_TransactionNo;
 
-  let vnp_OrderInfo = vnp_Params['vnp_OrderInfo'];
-  let vnp_TransactionNo = vnp_Params['vnp_TransactionNo'];
-  console.log(amount);
-  delete vnp_Params['vnp_SecureHash'];
-  delete vnp_Params['vnp_SecureHashType'];
-
-  vnp_Params = sortObject(vnp_Params);
-
-  let tmnCode = vnp_TmnCode;
-  let secretKey = vnp_HashSecret;
-
-  let signData = querystring.stringify(vnp_Params, { encode: false });
-  let hmac = crypto.createHmac('sha512', secretKey);
-  let signed = hmac.update(new Buffer(signData, 'utf-8')).digest('hex');
-
-  // console.log(secureHash, signed);
-  amount = amount.toString().slice(0, -2); //Xoá 2 số 0 cuối cùng (dư)
-  if (secureHash === signed) {
-    //Kiem tra xem du lieu trong db co hop le hay khong va thong bao ket qua
-    //Xử lý kết quả thanh toán
-    // Gửi email thông báo khi thanh toán thành công
-
-    //Lấy ra phương thức thanh toán
-    let payment_method_db = await db.payment_method.findOne({
-      where: {
-        name: 'vnpay',
-      },
+  const renderFailed = () =>
+    res.render('payment_return', {
+      title: 'Chi tiết thanh toán VNPay',
+      message: 'Thanh toán thất bại! Vui lòng thử lại.',
+      redirectURL: '/user/libary',
     });
-    //Lấy ra userId và ProjectId
-    let project_db = await db.project.findOne({
-      where: {
-        id: project_id,
-      },
-      include: [
-        {
-          model: db.version,
-          order: [['createdAt', 'DESC']],
-        },
-      ],
+
+  const renderSuccess = () =>
+    res.render('payment_return', {
+      title: 'Thông tin thanh toán',
+      message:
+        'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
+      redirectURL: '/user/libary',
     });
-    project_db = JSON.parse(JSON.stringify(project_db));
-    const mailOptions = {
-      from: 'Admin Indie Game VN (-.-)',
-      to: payvnpay_email,
-      subject: 'Thông báo thanh toán dự án thành công',
-      text: 'Your payment was successful. Thank you for your purchase.',
-      html: `<!DOCTYPE html>
+
+  delete vnp_Params.vnp_SecureHash;
+  delete vnp_Params.vnp_SecureHashType;
+
+  const sortedParams = sortObject(vnp_Params);
+  const signData = querystring.stringify(sortedParams, { encode: false });
+  const signed = crypto
+    .createHmac('sha512', vnp_HashSecret)
+    .update(Buffer.from(signData, 'utf-8'))
+    .digest('hex');
+
+  if (!isSignatureValid(secureHash, signed)) {
+    return renderFailed();
+  }
+
+  if (vnpResponseCode !== '00' || vnpTransactionStatus !== '00') {
+    return renderFailed();
+  }
+
+  if (!vnpTransactionNo || !vnpTxnRef) {
+    return renderFailed();
+  }
+
+  const existingPayment = await db.payment.findOne({
+    where: {
+      transactionId: String(vnpTransactionNo),
+    },
+  });
+  if (existingPayment) {
+    if (existingPayment.userId === currentUser.id) {
+      return renderSuccess();
+    }
+    return renderFailed();
+  }
+
+  const pendingOrder = req.session.pendingOrders?.[vnpTxnRef];
+  const paidAmount = Number(vnpAmountRaw) / 100;
+  if (
+    !pendingOrder ||
+    pendingOrder.userId !== currentUser.id ||
+    !Number.isFinite(paidAmount) ||
+    paidAmount !== Number(pendingOrder.amount)
+  ) {
+    return renderFailed();
+  }
+
+  const payment_method_db = await db.payment_method.findOne({
+    where: {
+      name: 'vnpay',
+    },
+  });
+  let project_db = await db.project.findOne({
+    where: {
+      id: pendingOrder.projectId,
+    },
+    include: [
+      {
+        model: db.version,
+        order: [['createdAt', 'DESC']],
+      },
+    ],
+  });
+  if (!project_db) {
+    return renderFailed();
+  }
+  project_db = JSON.parse(JSON.stringify(project_db));
+
+  const payer = await db.user.findByPk(pendingOrder.userId);
+  if (!payer) {
+    return renderFailed();
+  }
+
+  await db.payment.create({
+    userId: payer.id,
+    transactionId: String(vnpTransactionNo),
+    projectId: project_db.id,
+    status: 'Success',
+    dateOfPayment: new Date(),
+    amount: project_db.price, // Giá gốc
+    lastPrice: paidAmount, // Giá đã qua giảm giá
+    paymentMethodId: payment_method_db.id,
+  });
+
+  delete req.session.pendingOrders[vnpTxnRef];
+
+  if (project_db.versions?.[0]?.versionFolderId) {
+    await ggdrive.shareFile({
+      fileId: project_db.versions[0].versionFolderId,
+      emailToShare: payer.email,
+      shareToUser: true,
+    });
+  }
+
+  const mailOptions = {
+    from: 'Admin Indie Game VN (-.-)',
+    to: payer.email,
+    subject: 'Thông báo thanh toán dự án thành công',
+    text: 'Your payment was successful. Thank you for your purchase.',
+    html: `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -515,8 +655,8 @@ const payWithVnpayReturn = async (req, res) => {
         <p>Thanh toán thành công. Cảm ơn bạn!</p>
         <p>Chi tiết thanh toán:</p>
         <ul>
-            <li><strong>Product:</strong>${project_name}</li>
-            <li><strong>Price:</strong> ${amount}</li>
+            <li><strong>Product:</strong>${project_db.name}</li>
+            <li><strong>Price:</strong> ${paidAmount}</li>
         </ul>
         <p>If you have any questions, please feel free to contact us.</p>
         <p>Nếu bạn có câu hỏi nào, xin vui lòng liên hệ với chúng tôi</p>
@@ -529,59 +669,10 @@ const payWithVnpayReturn = async (req, res) => {
 </body>
 </html>
 `,
-    };
+  };
 
-    // Lưu thông tin giao dịch vào db
-    let payer = await db.user.findOne({
-      where: {
-        email: payvnpay_email,
-      },
-    });
-
-    //Lưu thông tin giao dịch
-    await db.payment.create({
-      userId: payer.id,
-      transactionId: vnp_TransactionNo,
-      projectId: project_db.id,
-      status: 'Success',
-      dateOfPayment: new Date(),
-      amount: project_db.price, // Giá gốc
-      lastPrice: amount, // Giá đã qa giảm giá
-      paymentMethodId: payment_method_db.id,
-    });
-    //share thư mục phiên bản file tải game
-    await ggdrive.shareFile({
-      fileId: project_db.versions[0].versionFolderId,
-      emailToShare: payer.email,
-      shareToUser: true,
-    });
-    transporter.sendMail(mailOptions, function (error, info) {
-      if (error) {
-        console.log(error);
-      } else {
-        console.log('Email sent: ' + payvnpay_email + ' ' + info.response);
-        //
-        res.render('payment_return', {
-          title: 'Thông tin thanh toán',
-          message:
-            'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
-          redirectURL: '/user/libary',
-        });
-      }
-    });
-    res.render('payment_return', {
-      title: 'Thông tin thanh toán',
-      message:
-        'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
-      redirectURL: '/user/libary',
-    });
-  } else {
-    res.render('payment_return', {
-      title: 'Chi tiết thanh toán VNPay',
-      message: 'Thanh toán thất bại! Vui lòng thử lại.',
-      redirectURL: '/user/libary',
-    });
-  }
+  await sendMailSafe(mailOptions);
+  return renderSuccess();
 };
 const ratingProject = async (req, res) => {
   let user = req.session?.user ?? req.user;
@@ -633,12 +724,12 @@ const editProject = async (req, res) => {
   }
 };
 const payWithFree = async (req, res) => {
-  let project_id = req.params.id;
-  let payer_email = req.session?.user?.email ?? req.user?.email;
+  const projectId = Number(req.params.id);
+  const currentUser = req.session?.user ?? req.user;
 
   let project_db = await db.project.findOne({
     where: {
-      id: project_id,
+      id: projectId,
     },
     include: [
       {
@@ -647,11 +738,71 @@ const payWithFree = async (req, res) => {
       },
     ],
   });
+  if (!project_db) {
+    return res.status(404).render('payment_return', {
+      title: 'Thông tin thanh toán',
+      message: 'Không tìm thấy dự án.',
+      redirectURL: '/user/libary',
+    });
+  }
   project_db = JSON.parse(JSON.stringify(project_db));
-  console.log('payer_email', payer_email);
+
+  const activeDiscount = await findActiveDiscount(project_db.id);
+  const basePrice = Number(project_db.price);
+  const discountPercent = activeDiscount ? Number(activeDiscount.discountValuePercent) : 0;
+  const effectivePrice =
+    discountPercent >= 100 ? 0 : basePrice - (basePrice * discountPercent) / 100;
+
+  if (!project_db.isPublic || effectivePrice > 0) {
+    return res.status(403).render('payment_return', {
+      title: 'Thông tin thanh toán',
+      message: 'Dự án không miễn phí hoặc chưa được công khai.',
+      redirectURL: '/user/libary',
+    });
+  }
+
+  const payer = await db.user.findByPk(currentUser.id);
+  if (!payer) {
+    return res.status(401).redirect('/login');
+  }
+
+  const existingPayment = await db.payment.findOne({
+    where: {
+      userId: payer.id,
+      projectId: project_db.id,
+      status: 'Success',
+    },
+  });
+  if (existingPayment) {
+    return res.render('payment_return', {
+      title: 'Thông tin thanh toán',
+      message:
+        'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
+      redirectURL: '/user/libary',
+    });
+  }
+
+  await db.payment.create({
+    userId: payer.id,
+    projectId: project_db.id,
+    status: 'Success',
+    dateOfPayment: new Date(),
+    amount: 0, // Giá gốc
+    lastPrice: 0, // Giá đã qua giảm giá
+    transactionId: 'free' + crypto.randomUUID().replace(/-/g, '').slice(0, 12),
+  });
+
+  if (project_db.versions?.[0]?.versionFolderId) {
+    await ggdrive.shareFile({
+      fileId: project_db.versions[0].versionFolderId,
+      emailToShare: payer.email,
+      shareToUser: true,
+    });
+  }
+
   const mailOptions = {
     from: 'Admin Indie Game VN (-.-)',
-    to: payer_email,
+    to: payer.email,
     subject: 'Thông báo thanh toán dự án thành công',
     text: 'Your payment was successful. Thank you for your purchase.',
     html: `
@@ -715,93 +866,63 @@ const payWithFree = async (req, res) => {
 </html>
         `,
   };
-  // Lưu thông tin giao dịch vào db
-  let payer = await db.user.findOne({
-    where: {
-      email: payer_email,
-    },
-  });
-  console.log(payer);
-  //Lưu thông tin giao dịch
-  await db.payment.create({
-    userId: payer.id,
-    projectId: project_db.id,
-    status: 'Success',
-    dateOfPayment: new Date(),
-    amount: 0, // Giá gốc
-    lastPrice: 0, // Giá đã qa giảm giá
-    transactionId: 'free' + Math.round(Math.random() * 10000),
-  });
-  console.log({
-    fileId: project_db.versions[0].versionFolderId,
-    emailToShare: payer.email,
-    shareToUser: true,
-  });
-  //share thư mục phiên bản file tải game
-  await ggdrive.shareFile({
-    fileId: project_db.versions[0].versionFolderId,
-    emailToShare: payer.email,
-    shareToUser: true,
-  });
-  transporter.sendMail(mailOptions, function (error, info) {
-    if (error) {
-      console.log(error);
-    } else {
-      console.log('Email sent: ' + info.response);
-      //
-      res.render('payment_return', {
-        title: 'Thông tin thanh toán',
-        message:
-          'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
-        redirect: '/user/libary',
-      });
-    }
+
+  await sendMailSafe(mailOptions);
+  return res.render('payment_return', {
+    title: 'Thông tin thanh toán',
+    message:
+      'Thanh toán thành công! Vui lòng kiểm tra email của bạn để xem chi tiết giao dịch và tệp tải về.',
+    redirectURL: '/user/libary',
   });
 };
 
 const getVerifyEmailPage = async (req, res) => {
-  //Khởi tạo verifyCode ngẫu nhiên 6 ký tự số
-  verifyEmailCode = Math.floor(100000 + Math.random() * 900000);
-  console.log('code', verifyCode);
-  let userId = req.params.id;
+  // Khởi tạo mã OTP ngẫu nhiên 6 chữ số, hết hạn sau 10 phút
+  const otpCode = String(crypto.randomInt(100000, 1000000));
+  req.session.emailOtp = {
+    code: otpCode,
+    expiresAt: Date.now() + EMAIL_OTP_TTL_MS,
+  };
+
+  const userId = req.params.id;
   let user_db = await db.user.findOne({
     where: {
       id: userId,
     },
   });
+  if (!user_db) {
+    return res.status(404).redirect('/user/my-profile');
+  }
   user_db = JSON.parse(JSON.stringify(user_db));
-  console.log(user_db);
-  //Gữi email xác thực
+
+  // Gửi email xác thực
   const mailOptions = {
     from: 'Admin Indie Game VN (-.-)',
     to: user_db.email,
     subject: 'Mã xác thực tài khoản',
-    text: 'Mã xác thực của bạn là: ' + verifyEmailCode,
+    text: 'Mã xác thực của bạn là: ' + otpCode,
   };
-  transporter.sendMail(mailOptions, function (error, info) {
-    if (error) {
-      console.log(error);
-    } else {
-      console.log('Email sent: ' + info.response);
-    }
-  });
-  res.render('verify_email', {
+  await sendMailSafe(mailOptions);
+
+  return res.render('verify_email', {
     title: 'Xác thực email',
-    verifyCode,
     message:
       'Mã xác thực gồm 6 chữ số đã được gửi đến email của bạn, vui lòng kiểm tra email để xác thực tài khoản',
     user: req.session?.user ?? req.user,
     redirect: false,
-
     header: true,
     footer: false,
   });
 };
 const verifyCode = async (req, res) => {
-  let userId = req.params.id;
-  let code = req.body.code;
-  //Kiểm tra code
-  if (code == verifyEmailCode) {
+  const userId = req.params.id;
+  const submittedCode = String(req.body.code || '').trim();
+  const sessionOtp = req.session.emailOtp;
+
+  const isExpired = !sessionOtp || Date.now() > sessionOtp.expiresAt;
+  const isValid = !isExpired && submittedCode === String(sessionOtp.code);
+
+  if (isValid) {
     await db.user.update(
       {
         isActive: true,
@@ -812,7 +933,8 @@ const verifyCode = async (req, res) => {
         },
       },
     );
-    res.render('verify_email', {
+    delete req.session.emailOtp;
+    return res.render('verify_email', {
       title: 'Xác thực email thành công',
       message: 'Xác thực thành công! Tài khoản của bạn đã được kích hoạt',
       user: req.session?.user ?? req.user,
@@ -821,18 +943,22 @@ const verifyCode = async (req, res) => {
       redirect: true,
       redirectUrl: `/user/my-profile`,
     });
-  } else {
-    res.render('verify_email', {
-      title: 'Xác thực email thất bại',
-      isFailed: true,
-      message: 'Xác thực thất bại! Vui lòng thử lại',
-      user: req.session?.user ?? req.user,
-      header: true,
-      footer: false,
-      redirect: true,
-      redirectUrl: `/user/my-profile`,
-    });
   }
+
+  if (isExpired && sessionOtp) {
+    delete req.session.emailOtp;
+  }
+
+  return res.render('verify_email', {
+    title: 'Xác thực email thất bại',
+    isFailed: true,
+    message: 'Xác thực thất bại! Vui lòng thử lại',
+    user: req.session?.user ?? req.user,
+    header: true,
+    footer: false,
+    redirect: true,
+    redirectUrl: `/user/my-profile`,
+  });
 };
 
 const setDiscount = async (req, res) => {

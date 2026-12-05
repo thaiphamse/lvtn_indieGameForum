@@ -57,7 +57,7 @@ Dead file: `routes/project.router.js` (empty, never mounted).
 | GET | `/post/:id/edit` | `site.router.js` | `isLogin` | `siteController.getEditPostPage` | Renders `write_post.hbs` in edit mode; **IDOR** |
 | GET | `/user/posts` | `user.route.js` | `isLogin` | `userController.getMyPostsPage` | User's own posts (`my_posts.hbs`) |
 | GET | `/user/post/write` | `user.route.js` | `isLogin` | `userController.getWritePostPage` | New post editor (`write_post.hbs`) |
-| GET | `/user/:id/verify/email` | `user.route.js` | `isLogin` | `userController.getVerifyEmailPage` | Sends 6-digit OTP (**IDOR** + global `verifyEmailCode` race) |
+| GET | `/user/:id/verify/email` | `user.route.js` | `isLogin` | `userController.getVerifyEmailPage` | Sends 6-digit OTP stored in `req.session.emailOtp` (10m TTL); **IDOR** on `:id` pending Task 0.5 |
 
 ### Authenticated User Mutations & Payments (`routes/user.route.js`)
 
@@ -72,13 +72,13 @@ Dead file: `routes/project.router.js` (empty, never mounted).
 | POST | `/user/project/:id/follow` | `userController.followProject` | `findOrCreate` in `user_follow` |
 | POST | `/user/project/:id/unfollow` | `userController.unFollowProject` | Deletes from `user_follow` |
 | POST | `/user/project/:slug/rating` | `userController.ratingProject` | Inserts `user_rating`; does not enforce ownership/duplicate check server-side |
-| POST | `/user/payment/free/:id` | `userController.payWithFree` | **CRITICAL**: never checks `project.price == 0`! Passes wrong view var `redirect` instead of `redirectURL` |
-| POST | `/user/payment/vnpay/pay/:id` | `userController.payWithVnpay` | Builds sandbox VNPay URL; writes global `project_id`, `payvnpay_email`, `project_name` |
-| GET | `/user/order/vnpay_return/` | `userController.payWithVnpayReturn` | Verifies HMAC only (missing `vnp_ResponseCode === '00'`); **double `res.render`**; reads global state |
-| POST | `/user/payment/paypal/pay/:id` | `userController.payWithPaypal` | Creates PayPal sale; writes global `project_id`, `total`, `project_name` |
-| GET | `/user/payment/paypal/success` | `userController.paypalSuccess` | Executes PayPal sale; reads global `project_id`/`project_name` |
+| POST | `/user/payment/free/:id` | `userController.payWithFree` | Enforces `isPublic` and price `0` (or active 100% discount), else `403`; idempotent; renders `redirectURL` |
+| POST | `/user/payment/vnpay/pay/:id` | `userController.payWithVnpay` | Builds sandbox VNPay URL with UUID `vnp_TxnRef`; saves `req.session.pendingOrders[ref]` |
+| GET | `/user/order/vnpay_return/` | `userController.payWithVnpayReturn` | Verifies HMAC-SHA512 (`Buffer.from`), `ResponseCode === '00'`, `TransactionStatus === '00'`, `vnp_Amount / 100 === pendingOrder.amount`, idempotent on `transactionId`, single `res.render` |
+| POST | `/user/payment/paypal/pay/:id` | `userController.payWithPaypal` | Creates PayPal sale; saves `req.session.pendingOrders[payment.id]` |
+| GET | `/user/payment/paypal/success` | `userController.paypalSuccess` | Resolves `pendingOrders[paymentId]`, idempotent on `paymentId`, renders failure on execute error without throwing |
 | GET | `/user/payment/paypal/cancel` | `userController.paypalCancel` | Sends plain text cancellation |
-| POST | `/user/:id/verify/email` | `userController.verifyCode` | Compares against global `verifyEmailCode`; **IDOR** |
+| POST | `/user/:id/verify/email` | `userController.verifyCode` | Validates `req.session.emailOtp` with 10m TTL; **IDOR** on `:id` pending Task 0.5 |
 | POST | `/user/post/write` (`?a=edit&id=...`) | `userController.createPost` | Creates OR edits post (edit mode has **IDOR** & never removes old tags) |
 | POST | `/user/post/:id/delete` | `userController.deletePost` | **IDOR** + **double `res.redirect`** when `req.role === "ADMIN"` |
 | POST | `/user/post/:id/close` | `userController.closePost` | Sets `is_closed = true`; **IDOR** |
