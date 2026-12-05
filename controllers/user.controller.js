@@ -1,4 +1,4 @@
-require('dotenv').config();
+const env = require('../configs/env');
 
 const ggdrive = require("../services/google.clound/index");
 const api = require("./webApi.controller")
@@ -13,11 +13,11 @@ const moment = require('moment');
 const { where } = require('sequelize');
 const { ltrim } = require('validator');
 const VNPay = vnpay.VNPay
-const VND_TO_USD_EXCHANGE_RATE = process.env.VND_TO_USD_EXCHANGE_RATE
+const VND_TO_USD_EXCHANGE_RATE = env.VND_TO_USD_EXCHANGE_RATE;
 // Cấu hình VNPay
-const vnp_TmnCode = '65Z5FVGZ'; // Mã website của bạn
-const vnp_HashSecret = 'UQYGOWVNTZAWLCNRSNRTPLSURADBATEI'; // Khóa bảo mật của bạn
-const returnUrl = 'http://localhost:3000/user/order/vnpay_return/';
+const vnp_TmnCode = env.VNP_TMN_CODE; // Mã website của bạn
+const vnp_HashSecret = env.VNP_HASH_SECRET; // Khóa bảo mật của bạn
+const returnUrl = `${env.APP_URL}/user/order/vnpay_return/`;
 
 let verifyEmailCode
 
@@ -33,9 +33,9 @@ const vnpayClient = new VNPay({
 
 // Cấu hình PayPal
 paypal.configure({
-    'mode': process.env.PAYPAL_MODE, // hoặc 'live' nếu bạn sử dụng tài khoản PayPal thực tế
-    'client_id': process.env.PAYPAL_CLIENT_ID,
-    'client_secret': process.env.PAYPAL_CLIENT_SECRET
+    'mode': env.PAYPAL_MODE, // hoặc 'live' nếu bạn sử dụng tài khoản PayPal thực tế
+    'client_id': env.PAYPAL_CLIENT_ID,
+    'client_secret': env.PAYPAL_CLIENT_SECRET
 });
 
 
@@ -191,8 +191,8 @@ const payWithPaypal = async (req, res) => {
             "payment_method": "paypal"
         },
         "redirect_urls": {
-            "return_url": "http://localhost:3000/user/payment/paypal/success",
-            "cancel_url": "http://localhost:3000/user/payment/paypal/cancel"
+            "return_url": `${env.APP_URL}/user/payment/paypal/success`,
+            "cancel_url": `${env.APP_URL}/user/payment/paypal/cancel`
         },
         "transactions": [{
             "amount": {
@@ -905,7 +905,7 @@ const setDiscount = async (req, res) => {
             project_db = JSON.parse(JSON.stringify(project_db))
             let followerIds = JSON.parse(JSON.stringify(followers))
             console.log(followerIds, "followerIds");
-            let mailRedirectUrl = `http://localhost:3000/project/${project_db.slug}/view`
+            let mailRedirectUrl = `${env.APP_URL}/project/${project_db.slug}/view`
             for (const followerId of followerIds) {
                 console.log(followerId.email, "Email to share");
                 // share thư mực cho người theo dõi

@@ -8,12 +8,12 @@ Tuần tự 0.1 → 0.7. Đọc `README.md` trước.
 
 **Produces:** `require('../configs/env')` trả object `env` đã kiểm tra. Biến mới: `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SESSION_SECRET`, `MAIL_USER`, `MAIL_PASS`, `VNP_TMN_CODE`, `VNP_HASH_SECRET`, `APP_URL`. Biến cũ giữ nguyên tên (bảng ở `ARCHITECTURE.md` mục 6).
 
-- [ ] `configs/env.js` load `dotenv`; thiếu biến bắt buộc thì throw, thông báo liệt kê **tên** biến thiếu.
-- [ ] Require nó ở dòng đầu của `bin/www`.
-- [ ] Thay mọi literal secret và mọi `http://localhost:3000` bằng biến env (CORS, return URL, link trong mail).
-- [ ] `.env.example` liệt kê đủ tên biến, giá trị để trống hoặc giả.
-- [ ] Thêm `uploads/*` + `!uploads/.gitkeep` vào `.gitignore`, `git rm -r --cached uploads`.
-- [ ] Tạo `.env` local bằng giá trị hiện tại (không commit).
+- [x] `configs/env.js` load `dotenv`; thiếu biến bắt buộc thì throw, thông báo liệt kê **tên** biến thiếu.
+- [x] Require nó ở dòng đầu của `bin/www`.
+- [x] Thay mọi literal secret và mọi `http://localhost:3000` bằng biến env (CORS, return URL, link trong mail).
+- [x] `.env.example` liệt kê đủ tên biến, giá trị để trống hoặc giả.
+- [x] Thêm `uploads/*` + `!uploads/.gitkeep` vào `.gitignore`, `git rm -r --cached uploads`.
+- [x] Tạo `.env` local bằng giá trị hiện tại (không commit).
 
 **Kiểm tra:** xóa thử `SESSION_SECRET` → app không boot, báo đúng tên biến. Có đủ biến → `npm start` chạy.
 

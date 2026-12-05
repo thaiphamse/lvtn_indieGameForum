@@ -1,8 +1,10 @@
+const env = require('./env');
+
 module.exports = {
-    HOST: "localhost",
-    USER: "root",
-    PASSWORD: "123123",
-    DB: "indiegameforum",
+    HOST: env.DB_HOST,
+    USER: env.DB_USER,
+    PASSWORD: env.DB_PASSWORD,
+    DB: env.DB_NAME,
     dialect: "mysql",
     pool: {
         max: 5,

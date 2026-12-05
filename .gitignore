@@ -16,5 +16,10 @@ benchmarks/graphs
 
 # dotenv environment variable files
 .env
+
+# uploaded temp files
+uploads/*
+!uploads/.gitkeep
+
 # ignore additional files using core.excludesFile
 # https://git-scm.com/docs/gitignore

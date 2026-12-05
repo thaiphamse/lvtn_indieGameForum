@@ -7,7 +7,7 @@ const random4NumberUntil = require('../utils/random4Number')
 const transporter = require("../services/nodemailer/index")
 // const { where } = require("sequelize")
 // const { isPassportNumber } = require("validator")
-require('dotenv').config()
+const env = require('../configs/env')
 let folderIdPublic = "";
 let project_name_and_random
 
@@ -275,7 +275,7 @@ const uploadProject = async (req, res) => {
                 html: `
                 <h1>Chào ${user.name}!</h1>
                 <p>Dự án ${project.name} đã cập nhật phiên bản mới ${newVersion.version_number}</p>
-                <a href="http://localhost:3000/project/${project.slug}/view">Click vào đây để xem chi tiết</a>
+                <a href="${env.APP_URL}/project/${project.slug}/view">Click vào đây để xem chi tiết</a>
                 `
             }
             //Gửi mail
@@ -511,7 +511,7 @@ const updateAvatar = async (req, res) => {
         //Upload lên gg drive
         let fileResponse = await ggdrive.uploadImageFile({
             image: avatarFile,
-            parent: process.env.AVATAR_FOLDER_ID_DRIVE
+            parent: env.AVATAR_FOLDER_ID_DRIVE
         })
         //Lưu vào db
         await db.user.update({

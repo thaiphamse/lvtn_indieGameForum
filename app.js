@@ -1,3 +1,4 @@
+const env = require('./configs/env');
 const createError = require('http-errors');
 const express = require('express');
 const path = require('path');
@@ -94,7 +95,7 @@ hbsViewEngineConfig(app)
 
 app.use(cors(
   {
-    origin: 'http://localhost:3000',
+    origin: env.APP_URL,
     credentials: true,
     'Access-Control-Allow-Origin': '*',
   }
@@ -112,7 +113,7 @@ app.use(cookieParser());
 
 // Sử dụng middleware session
 app.use(session({
-  secret: '!xtera!123!',
+  secret: env.SESSION_SECRET,
   resave: true,
   saveUninitialized: true,
   cookie: {

@@ -23,8 +23,8 @@ Core capabilities:
 | Database / ORM | MySQL + `mysql2` `^3.6.5` + Sequelize `^6.35.2` | Uses `db.sequelize.sync()` on boot (no migrations) |
 | Auth & Session | `express-session` (MemoryStore) + `passport` + `passport-google-oauth20` + `bcrypt` | `jsonwebtoken` + `passport-local` are installed; JWT is generated on login but never verified anywhere; `passport-local` is unused |
 | File Storage | `multer` (disk `uploads/`) -> Google Drive API v3 (`googleapis`) | Uploaded temp files in `uploads/` are never deleted |
-| Payments | `vnpay` `^1.1.0` + `paypal-rest-sdk` `^1.8.1` (deprecated v1 SDK) | Sandbox/dev configuration; hardcoded `localhost:3000` return URLs |
-| Email | `nodemailer` `^6.9.13` (Gmail SMTP) | Hardcoded credentials in `services/nodemailer/index.js` |
+| Payments | `vnpay` `^1.1.0` + `paypal-rest-sdk` `^1.8.1` (deprecated v1 SDK) | Sandbox configuration; return URLs built from `APP_URL` (`configs/env.js`) |
+| Email | `nodemailer` `^6.9.13` (Gmail SMTP) | Credentials loaded via `MAIL_USER` / `MAIL_PASS` (`configs/env.js`) |
 | Frontend UI | Bootstrap `5.3.2` (CDN), Bootstrap Icons `1.11.2`, FontAwesome `6.5.1`, CKEditor 5 `41.2.0` super-build (CDN), Chart.js, PhotoSwipe | Custom CSS per page under `public/stylesheets/`; vanilla JS under `public/javascripts/` + large inline `<script>` blocks in `.hbs` |
 | Testing / Linting | **None** | No test runner, linter, formatter, or CI pipeline |
 
@@ -32,10 +32,10 @@ Core capabilities:
 
 ```mermaid
 flowchart TD
-    Boot["bin/www (HTTP server, PORT=3000)"] --> App["app.js"]
+    Boot["bin/www (loads configs/env.js -> HTTP server, PORT)"] --> App["app.js"]
     App --> Sync["db.sequelize.sync() -> async seed classifications, genres, tags, payment_methods"]
-    App --> MW1["CORS (origin: localhost:3000) + body-parser (40mb) + express.json + cookieParser"]
-    MW1 --> MW2["express-session (MemoryStore, hardcoded secret) + passport.initialize/session"]
+    App --> MW1["CORS (origin: env.APP_URL) + body-parser (40mb) + express.json + cookieParser"]
+    MW1 --> MW2["express-session (MemoryStore, env.SESSION_SECRET) + passport.initialize/session"]
     MW2 --> MW3["morgan('tiny') + express.static('public')"]
     MW3 --> MW4["authMiddleware.getUserInfoHeader (DB lookup on EVERY logged-in request)"]
     MW4 --> Routes["routes/index.js"]
@@ -75,7 +75,8 @@ lvtn_indieGameForum/
 ├── bin/www                     # HTTP server entrypoint (PORT || 3000)
 ├── package.json                # Dependencies and single `start` script
 ├── configs/
-│   ├── db.js                   # MySQL credentials (HARDCODED — move to .env)
+│   ├── env.js                  # Loads dotenv, validates required env vars, exports frozen `env`
+│   ├── db.js                   # MySQL config reading DB_* from `configs/env.js`
 │   ├── constraint.js           # `platform` map and `experience` rating labels (1,3,5,7,10)
 │   ├── hbsEngine.js            # Handlebars engine registration + 15 custom helpers
 │   ├── classifications.json    # Seed data: 5 project classifications (has double space in item 2)
@@ -101,7 +102,7 @@ lvtn_indieGameForum/
 │   └── user.controller.js      # Monolithic mutations, VNPay/PayPal/Free, email, forum (1,372 lines)
 ├── services/
 │   ├── google.clound/index.js  # TYPO in folder name ("clound"): Google Drive v3 wrapper
-│   └── nodemailer/index.js     # Gmail SMTP transporter (HARDCODED credentials!)
+│   └── nodemailer/index.js     # Gmail SMTP transporter (reads MAIL_USER/MAIL_PASS from configs/env.js)
 ├── utils/
 │   ├── jwtUtil.js              # Unused JWT signer (called on login, never verified)
 │   ├── random4Number.js        # Non-padded Math.random() 0..9999 helper
@@ -117,7 +118,7 @@ lvtn_indieGameForum/
 │   ├── images/                 # Static branding & fallback images
 │   ├── javascripts/            # Page scripts, PhotoSwipe UMD bundles, duplicated CKEditor configs
 │   └── stylesheets/            # Page-scoped CSS files (missing `games.css` referenced by header)
-├── uploads/                    # Multer temp storage (contains committed sample images/zips)
+├── uploads/                    # Multer temp storage (gitignored via uploads/* + !uploads/.gitkeep)
 └── docs/                       # University thesis artifacts (PDF/DOCX/PPTX/UML) + `docs/context/`
 ```
 
@@ -139,7 +140,7 @@ lvtn_indieGameForum/
   - Temp file cleanup (`fs.unlink`) is commented out, leaking disk space in `uploads/`.
 
 ### Payment Gateways (`controllers/user.controller.js`)
-- **VNPay**: Uses `vnpay` package (`sandbox.vnpayment.vn`), with **hardcoded** `vnp_TmnCode`, `vnp_HashSecret`, `vnp_IpAddr: '192.168.0.1'`, and `returnUrl: 'http://localhost:3000/user/order/vnpay_return/'`. Return callback verifies HMAC-SHA512 manually, strips trailing `00` from `vnp_Amount`, and does **not** check `vnp_ResponseCode === '00'`.
+- **VNPay**: Uses `vnpay` package (`sandbox.vnpayment.vn`), reading `VNP_TMN_CODE`, `VNP_HASH_SECRET`, and `${APP_URL}/user/order/vnpay_return/` from `configs/env.js` (`vnp_IpAddr: '192.168.0.1'` still hardcoded). Return callback verifies HMAC-SHA512 manually, strips trailing `00` from `vnp_Amount`, and does **not** check `vnp_ResponseCode === '00'`.
 - **PayPal**: Uses legacy `paypal-rest-sdk` (deprecated by PayPal). Converts VND to USD using `VND_TO_USD_EXCHANGE_RATE`, creates sale payment, executes on callback, records `amount` and `lastPrice` in USD.
 - **Platform Commission**: Both `admin.controller.js` and `site.controller.js` calculate a **2% platform fee** (developer keeps 98%, platform earns 2%). Note that PayPal amounts are converted back to VND via `parseFloat(lastPrice) * parseFloat(process.env.USD_TO_VND_EXCHANGE_RATE) * 1000` (expects `USD_TO_VND_EXCHANGE_RATE` in thousands, e.g., `25.4` for 25,400 VND — fragile convention!).
 
@@ -149,32 +150,44 @@ lvtn_indieGameForum/
 
 ## 6. Environment Variables
 
-No `.env` or `.env.example` exists in git (`.env` is gitignored). Variables currently read via `process.env`:
+Centralized in `configs/env.js` (loaded at the top of `bin/www`, backed by `.env` [gitignored] and documented in `.env.example`). Startup throws an error listing missing **required** variable names.
+
+### Required Variables (Validated on Startup by `configs/env.js`)
 
 | Variable | Used In | Purpose / Format |
 | --- | --- | --- |
-| `PORT` | `bin/www:15` | HTTP listen port (default `3000`) |
-| `ACCESS_TOKEN_SCKEY` | `utils/jwtUtil.js:10` | Secret key for signing JWT (generated at login, unused elsewhere) |
+| `APP_URL` | `app.js`, `controllers/user.controller.js`, `controllers/webApi.controller.js` | Base URL without trailing slash (e.g., `http://localhost:3000`) for CORS, payment return URLs, and email links |
+| `DB_HOST` | `configs/db.js` | MySQL host |
+| `DB_USER` | `configs/db.js` | MySQL user |
+| `DB_PASSWORD` | `configs/db.js` | MySQL password (may be empty string if defined) |
+| `DB_NAME` | `configs/db.js` | MySQL database name (`indiegameforum` / `indiegameforum_test`) |
+| `SESSION_SECRET` | `app.js` | `express-session` signing secret |
+| `MAIL_USER` | `services/nodemailer/index.js` | Gmail SMTP username |
+| `MAIL_PASS` | `services/nodemailer/index.js` | Gmail SMTP app password |
+| `VNP_TMN_CODE` | `controllers/user.controller.js` | VNPay merchant terminal code |
+| `VNP_HASH_SECRET` | `controllers/user.controller.js` | VNPay HMAC-SHA512 secret |
 | `GOOGLE_CLIENT_ID` | `routes/passport.js:11` | Google OAuth2 login client ID |
 | `GOOGLE_CLIENT_SECRET` | `routes/passport.js:12` | Google OAuth2 login client secret |
+
+### Optional / Integration Variables (Exposed on `configs/env.js` & `process.env`)
+
+| Variable | Used In | Purpose / Format |
+| --- | --- | --- |
+| `PORT` | `bin/www` | HTTP listen port (default `3000`) |
+| `ACCESS_TOKEN_SCKEY` | `utils/jwtUtil.js:10` | Secret key for signing JWT (generated at login, unused elsewhere) |
 | `GOOGLE_CLIENT_ID_DRIVE` | `services/google.clound/index.js:7` | Google Drive API OAuth2 client ID |
 | `GOOGLE_CLIENT_SECRET_DRIVE` | `services/google.clound/index.js:8` | Google Drive API OAuth2 client secret |
 | `GOOGLE_REDIRECT_URI_DRIVE` | `services/google.clound/index.js:9` | Google Drive API OAuth2 redirect URI |
 | `GOOGLE_REFRESH_TOKEN` | `services/google.clound/index.js:10` | Google Drive API OAuth2 refresh token |
 | `PROJECT_FOLDER_ID_DRIVE` | `services/google.clound/index.js:69,111,175` | Parent Google Drive folder ID for project uploads |
-| `AVATAR_FOLDER_ID_DRIVE` | `controllers/webApi.controller.js:514` | Parent Google Drive folder ID for user avatars |
-| `PAYPAL_MODE` | `controllers/user.controller.js:36` | `sandbox` or `live` |
-| `PAYPAL_CLIENT_ID` | `controllers/user.controller.js:37` | PayPal REST app client ID |
-| `PAYPAL_CLIENT_SECRET` | `controllers/user.controller.js:38` | PayPal REST app client secret |
-| `VND_TO_USD_EXCHANGE_RATE` | `controllers/user.controller.js:16` | Multiplier converting VND -> USD (e.g., `0.00004`) |
+| `AVATAR_FOLDER_ID_DRIVE` | `controllers/webApi.controller.js` | Parent Google Drive folder ID for user avatars |
+| `PAYPAL_MODE` | `controllers/user.controller.js` | `sandbox` (default) or `live` |
+| `PAYPAL_CLIENT_ID` | `controllers/user.controller.js` | PayPal REST app client ID |
+| `PAYPAL_CLIENT_SECRET` | `controllers/user.controller.js` | PayPal REST app client secret |
+| `VND_TO_USD_EXCHANGE_RATE` | `controllers/user.controller.js` | Multiplier converting VND -> USD (e.g., `0.00004`) |
 | `USD_TO_VND_EXCHANGE_RATE` | `controllers/admin.controller.js:33,113`, `controllers/site.controller.js:752` | Multiplier in **thousands** (code multiplies by `* 1000`) |
 
-### Hardcoded Values That MUST Move to `.env` During Refactor
-- **MySQL connection**: `HOST`, `USER`, `PASSWORD`, `DB` in `configs/db.js:1-6`
-- **Session secret**: `app.js:115`
-- **Gmail SMTP credentials**: `services/nodemailer/index.js:6-7` (revoke exposed app password!)
-- **VNPay credentials**: `vnp_TmnCode`, `vnp_HashSecret` in `controllers/user.controller.js:18-19`
-- **Base app URL**: `http://localhost:3000` hardcoded in `app.js:97`, `controllers/user.controller.js:20,194,195,908`, `controllers/webApi.controller.js:278`
+> **Security Note:** Previously committed credentials (Gmail app password, MySQL password, VNPay keys, session secret) have been moved out of source files into `.env` (Task 0.1), but **still exist in git history** and must be rotated + scrubbed (`git filter-repo`) before making the repository public.
 
 ## 7. Frontend Architecture (`views/` & `public/`)
 
