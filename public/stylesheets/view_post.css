@@ -1,55 +1,55 @@
 .post_content {
-    font-size: 13px;
-    line-height: 1.4;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .post_tags_name {
-    color: #155ca2;
-    font-weight: 400;
-    font-size: 12px;
-    background-color: rgb(237, 245, 253);
+  color: #155ca2;
+  font-weight: 400;
+  font-size: 12px;
+  background-color: rgb(237, 245, 253);
 }
 
 .post_tags_name:hover {
-    color: #155ca2;
-    background-color: #D6E8FA;
+  color: #155ca2;
+  background-color: #d6e8fa;
 }
 
 #add_comment_form {
-    display: none;
+  display: none;
 }
 
 #add_comment_form textarea {
-    margin-bottom: 10px;
-    padding: 0;
-    border-radius: 6px;
+  margin-bottom: 10px;
+  padding: 0;
+  border-radius: 6px;
 }
 
 .left_comment {
-    position: relative;
+  position: relative;
 }
 
 .list_comment a img {
-    transform: translateX(50%);
+  transform: translateX(50%);
 }
 
 .username_comment {
-    position: absolute;
-    left: 50%;
-    top: 32px;
+  position: absolute;
+  left: 50%;
+  top: 32px;
 }
 
 .reply_comment {
-    margin-left: 30%;
-    width: 70%;
-    padding: 4px;
-    border-radius: 6px;
+  margin-left: 30%;
+  width: 70%;
+  padding: 4px;
+  border-radius: 6px;
 }
 
 .cancel_save_reply_comment {
-    float: right;
+  float: right;
 }
 
 .save_reply_comment {
-    float: right;
+  float: right;
 }

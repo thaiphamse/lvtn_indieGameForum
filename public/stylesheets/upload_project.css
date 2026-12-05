@@ -1,168 +1,167 @@
 .right__content__label {
-    font-size: 14px;
+  font-size: 14px;
 }
 
 .fs-14px {
-    font-size: 14px;
+  font-size: 14px;
 }
 
 #tag_suggests {
-    margin-top: 4px;
-    border-radius: 4px;
-    background-color: #e7e7e7;
-    max-height: 200px;
-    overflow-y: scroll;
-    list-style: none;
-    padding: 10px 0 10px 10px;
+  margin-top: 4px;
+  border-radius: 4px;
+  background-color: #e7e7e7;
+  max-height: 200px;
+  overflow-y: scroll;
+  list-style: none;
+  padding: 10px 0 10px 10px;
 }
 
 .tag_suggests__item {
-    padding: 4px 20px 4px 16px;
-    font-size: 14px;
-    cursor: pointer;
+  padding: 4px 20px 4px 16px;
+  font-size: 14px;
+  cursor: pointer;
 }
 
 .tag_suggests__item:hover {
-    border-radius: 4px;
-    background-color: #adacac;
+  border-radius: 4px;
+  background-color: #adacac;
 }
 
 .clickToAddLabel {
-    border-radius: 2px;
-    font-size: 12px;
-    font-style: italic;
-    color: #8a8a8a;
+  border-radius: 2px;
+  font-size: 12px;
+  font-style: italic;
+  color: #8a8a8a;
 }
 
 .screenshot_wrapper {
-    text-align: center;
-    position: relative;
+  text-align: center;
+  position: relative;
 }
 
 .screenshot {
-    width: 250px;
-    margin: 4px auto;
-
+  width: 250px;
+  margin: 4px auto;
 }
 
 .delete_image {
-    position: absolute;
-    top: 0;
-    right: 4px;
-    font-size: 22px;
-    color: brown;
-    cursor: pointer;
+  position: absolute;
+  top: 0;
+  right: 4px;
+  font-size: 22px;
+  color: brown;
+  cursor: pointer;
 }
 
 .upload_process_bar_wrapper {
-    height: 6px;
-    background: #ffffff;
-    border-radius: 10px;
-    width: 100%;
-    border: 1px solid;
-    padding: 0;
-    margin: 0 12px;
+  height: 6px;
+  background: #ffffff;
+  border-radius: 10px;
+  width: 100%;
+  border: 1px solid;
+  padding: 0;
+  margin: 0 12px;
 }
 
 .upload_process_bar {
-    height: 100%;
-    border-radius: 10px;
-    background: #984040;
-    animation-duration: 2s;
-    width: 0%;
-    /* animation-name: process; */
-    animation: all 2s ease;
+  height: 100%;
+  border-radius: 10px;
+  background: #984040;
+  animation-duration: 2s;
+  width: 0%;
+  /* animation-name: process; */
+  animation: all 2s ease;
 }
 
 .uploading_msg {
-    font-size: 15px;
+  font-size: 15px;
 }
 
 .platform {
-    width: 100%;
+  width: 100%;
 }
 
 .platform_icon {
-    font-size: 18px;
+  font-size: 18px;
 }
 
 .delete_icon,
 .inputUploadFile {
-    font-size: 16px;
-    border-radius: 4px;
-    border: 1px solid #e3e3e3;
-    padding: 0px 6px;
-    cursor: pointer;
-    float: right;
+  font-size: 16px;
+  border-radius: 4px;
+  border: 1px solid #e3e3e3;
+  padding: 0px 6px;
+  cursor: pointer;
+  float: right;
 }
 
 .delete_icon {
-    float: none;
+  float: none;
 }
 
 .delete_tag {
-    margin: 0 3px;
-    font-size: 12px;
-    color: #fbfbfb;
-    cursor: pointer;
+  margin: 0 3px;
+  font-size: 12px;
+  color: #fbfbfb;
+  cursor: pointer;
 }
 
 .upload_cover_image,
 .upload_screenshots,
 .upload_project_file {
-    /* display: none; */
+  /* display: none; */
 }
 
 .loadding_icon i {
-    font-size: 30px;
-    color: #000000;
-    animation: fadeIn 1s linear;
-    animation: spin 1s linear infinite;
+  font-size: 30px;
+  color: #000000;
+  animation: fadeIn 1s linear;
+  animation: spin 1s linear infinite;
 }
 
 .success_icon {
-    animation: fadeIn 1s linear;
+  animation: fadeIn 1s linear;
 }
 
 .success_icon i {
-    font-size: 30px;
-    color: #4caf50;
+  font-size: 30px;
+  color: #4caf50;
 }
 
 .success_icon p {
-    color: #4caf50;
+  color: #4caf50;
 }
 
 #payAmountError {
-    color: red;
+  color: red;
 }
 
 @keyframes process {
-    from {
-        width: 0%;
-    }
+  from {
+    width: 0%;
+  }
 
-    to {
-        width: 100%;
-    }
+  to {
+    width: 100%;
+  }
 }
 
 @keyframes spin {
-    0% {
-        transform: rotate(0deg);
-    }
+  0% {
+    transform: rotate(0deg);
+  }
 
-    100% {
-        transform: rotate(360deg);
-    }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
+  from {
+    opacity: 0;
+  }
 
-    to {
-        opacity: 1;
-    }
+  to {
+    opacity: 1;
+  }
 }
