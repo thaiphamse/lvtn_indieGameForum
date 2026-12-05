@@ -42,6 +42,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # mysql2 refuses MySQL 8's default caching_sha2_password over a non-TLS connection.
+      # Switching the throwaway CI root user to mysql_native_password keeps app config unchanged.
+      - name: Use mysql_native_password for CI root user
+        run: mysql -h 127.0.0.1 -uroot -pci_root_password -e "ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY 'ci_root_password';"
+
       - name: Test
         run: npm test
         env:
